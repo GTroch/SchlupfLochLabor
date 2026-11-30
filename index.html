@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schlupfloch-Labor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a lab bench for a robot experiment, clear and a little playful
+   IDEA a test chamber: the board is the arena, reward rules are snap-on blocks, the protocol is the lab notebook
+   PICTURE the live grid world with the learning robot, its trail and learned arrows, drawn large at the top
+   COLOUR white / near-black ground, dark arena board, signal blue robot, lava red, coin amber, goal green
+   TYPE Figtree 800 for titles + Figtree, JetBrains Mono for code
+   LAYOUT laptop: board left (wide), mission + blocks right; phone: title, board, controls, blocks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111317);--ink:light-dark(#15171c,#eceef2);--mut:light-dark(#555b66,#a3a9b5);--pan:light-dark(#f2f3f6,#1b1e24);--line:light-dark(#d9dce2,#2c313a);--blue:#0a5cff;--blue2:light-dark(#0a4fd9,#6c9dff);--red:#e6261f;--amber:#ffb400;--green:#00a05a;--ok:light-dark(#00804a,#3ed68f);--warn:light-dark(#b25e00,#ffc25a);--bad:light-dark(#c41e17,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);text-wrap:balance}
+h2{font-size:clamp(26px,3vw,36px);margin-bottom:14px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 10px}
+a{color:var(--blue2)}
+.top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;justify-content:space-between;padding-bottom:18px}
+.top p{max-width:60ch;color:var(--mut);margin:8px 0 0}
+.nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;padding:8px 12px;border-radius:999px;background:var(--pan);font-size:15px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px}
+.tab{flex:none;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 14px;font:600 15px Figtree,sans-serif;cursor:pointer;min-height:44px;text-align:left}
+.tab b{display:block;font-size:12px;color:var(--mut);font-weight:600}
+.tab[aria-selected=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--bg))}
+.tab.done::after{content:" ✓";color:var(--ok)}
+.lab{display:grid;gap:22px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+.arena{background:#16181d;border-radius:18px;padding:12px;color:#eceef2}
+.board{position:relative;width:100%}
+.board canvas{display:block;width:100%;height:100%;border-radius:10px;touch-action:manipulation}
+.hud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 4px 2px;font-size:15px}
+.hud span{white-space:nowrap}.hud b{font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 15px Figtree,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.tab:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+button.go:hover{background:#0047d6}
+button:disabled{opacity:.5;cursor:not-allowed}
+.arena button{background:#23262e;color:#eceef2;border-color:#363b46}
+.arena button.go{background:var(--blue);border-color:var(--blue)}
+.tools{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tools.on{display:flex}
+.tools button{min-height:40px;padding:6px 12px;font-size:14px}
+.tools button[aria-pressed=true]{border-color:#fff;background:#3a3f4b}
+.verdict{margin-top:12px;border-radius:12px;padding:12px 14px;background:#23262e;border-left:0}
+.verdict h3{font-size:18px}
+.verdict.ok h3{color:#3ed68f}.verdict.part h3{color:#ffc25a}.verdict.loop h3{color:#ff8a7e}
+.verdict p{margin:4px 0 0;color:#c9cdd6;font-size:15px}
+.wish{font-size:14px;color:#a3a9b5;margin:6px 4px 0}
+.panel{background:var(--pan);border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.panel h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.panel h3 small{font-size:13px;font-weight:600;color:var(--mut)}
+.q{margin:10px 0 0;padding-left:20px}.q li{margin-bottom:4px}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--blue2);min-height:32px}
+.pred{display:grid;gap:6px;margin-top:10px}
+.pred label{display:flex;gap:10px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:15px}
+.pred input{width:18px;height:18px;accent-color:var(--blue);flex:none}
+.pred label:has(input:checked){border-color:var(--blue)}
+.blk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.blk.on{border-color:var(--blue)}
+.blk input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
+.blk .nm{font-weight:600;line-height:1.25}
+.blk .nm small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.blk input[type=number]{width:5.2em;font:600 16px Figtree,sans-serif;padding:8px;border-radius:8px;border:2px solid var(--line);background:var(--pan);color:var(--ink);text-align:right}
+.blk .sw{width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:6px;vertical-align:-1px}
+pre{background:#16181d;color:#e3e6ec;border-radius:12px;padding:14px;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:8px 0 0;overflow-x:auto}
+pre .k{color:#7fb0ff}pre .n{color:#ffc25a}pre .c{color:#8a909c}
+.fig{position:relative;min-height:170px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Figtree,sans-serif;fill:var(--mut)}
+.note{font-size:14px;color:var(--mut)}
+.alt{background:var(--pan)}
+.cols{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.steps li{counter-increment:s;position:relative;padding-left:46px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center}
+.ex{border-top:2px solid var(--line);padding-top:12px}
+.ex b{display:block;font-size:17px}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.proto{display:grid;gap:14px}
+.pc{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.pc dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0 10px;font-size:15px}
+.pc dt{color:var(--mut)}.pc dd{margin:0}
+.pc label{display:block;font-weight:600;font-size:15px;margin-top:8px}
+textarea{width:100%;font:16px/1.45 Figtree,sans-serif;padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--pan);color:var(--ink);min-height:68px;resize:vertical}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:#c9cdd6;margin:8px 4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;list-style:none;counter-reset:f}
+.flow li{counter-increment:f;background:var(--pan);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.35}
+.flow li b{display:block;font-size:15px}
+.flow li b::before{content:counter(f) ". ";color:var(--blue2)}
+@media(max-width:900px){.flow{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}}
+.look{margin:8px 0 0;padding-left:20px}.look li{margin-bottom:4px}
+.vlook{margin-top:8px;font-size:14px;color:#a3a9b5}
+.signs{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:10px}
+.signs div{background:var(--bg);border-radius:12px;padding:12px 14px;border:2px solid var(--line)}
+.gl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0}
+.gl dt{font-weight:600}.gl dd{margin:0}
+@media(max-width:600px){.gl{grid-template-columns:minmax(0,1fr)}.gl dd{margin-bottom:6px}}
+.guide{background:var(--pan);border-radius:14px;padding:14px 18px;margin-bottom:16px;max-width:820px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:600px){.arena{padding:8px;border-radius:14px}.pc dl{grid-template-columns:minmax(0,1fr)}.pc dt{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Schlupfloch-Labor</h1>
+        <p>Ein Roboter lernt in einer Gitterwelt nur aus Belohnungen. Ihr baut die Belohnungsregel aus Bausteinen, lasst ihn trainieren und dokumentiert, welche Tricks er findet, an die niemand gedacht hat.</p>
+      </div>
+      <nav class="nav" aria-label="Abschnitte">
+        <a href="#labor">Labor</a><a href="#grundlagen">So funktioniert's</a><a href="#echt">Echte Fälle</a><a href="#python">Selbst programmieren</a><a href="#protokoll">Protokoll</a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="band" id="labor" style="padding-top:8px">
+  <div class="wrap">
+    <div class="tabs" role="tablist" id="tabs" aria-label="Missionen"></div>
+    <ol class="flow" aria-label="So geht ihr in jeder Mission vor">
+      <li><b>Vermuten</b>Kreuzt rechts an, was der Roboter eurer Meinung nach tun wird.</li>
+      <li><b>Trainieren</b>„Trainieren“ startet 4000 Übungsrunden. Danach läuft der Test automatisch.</li>
+      <li><b>Beobachten</b>Achtet auf Spur, „Letzter Zug“ und Punkte. Mit „Einzelschritt“ geht es Zug für Zug.</li>
+      <li><b>Erklären</b>Warum bringt dieses Verhalten dem Roboter die meisten Punkte? Ins Protokoll schreiben.</li>
+      <li><b>Reparieren</b>Ändert genau einen Baustein, trainiert neu und prüft, ob das Schlupfloch zu ist.</li>
+    </ol>
+    <div class="lab">
+      <div>
+        <div class="arena">
+          <div class="board" id="boardWrap"><canvas id="board" aria-label="Gitterwelt mit Roboter"></canvas></div>
+          <div class="legend"><span><i style="background:#0a5cff"></i>Roboter</span><span><i style="background:#00a05a"></i>Ziel</span><span><i style="background:#e6261f"></i>Lava</span><span><i style="background:#ffb400"></i>Münze</span><span><i style="background:#6b7282"></i>Wand</span><span><i style="background:#4a8cff;border-radius:50%"></i>Spur (größer = öfter besucht)</span><span>▲ Pfeil = bester Zug auf diesem Feld</span></div>
+          <div class="tools" id="tools" role="toolbar" aria-label="Welt bearbeiten"></div>
+          <div class="ctl">
+            <button class="go" id="bTrain">Trainieren</button>
+            <button id="bPlay" disabled>Lauf abspielen</button>
+            <button id="bStep" disabled>Einzelschritt</button>
+            <button id="bArrows" aria-pressed="false">Strategie zeigen</button>
+            <button id="bReset">Zurücksetzen</button>
+          </div>
+          <div class="hud" aria-live="polite"><span>Status: <b id="hStatus">untrainiert</b></span><span>Schritt <b id="hStep">0</b></span><span>Punkte gesamt <b id="hRew">0</b></span><span>Letzter Zug: <b id="hLast">–</b></span></div>
+          <p class="wish" id="wish"></p>
+          <div class="verdict" id="verdict" hidden><h3 id="vTitle"></h3><p id="vText"></p><p class="vlook" id="vLook"></p></div>
+        </div>
+        <div class="panel" style="margin-top:16px">
+          <h3>Lernkurve <small>Punkte pro Runde, gemittelt</small></h3>
+          <div class="fig" id="chart"><svg id="chartSvg" role="img" aria-label="Lernkurve"></svg></div>
+          <p class="note" id="chartNote">Nach dem Training siehst du hier, wie viele Punkte der Roboter im Lauf der Übungsrunden gesammelt hat.</p>
+          <p class="note" style="margin:0">So liest du sie: Steigt die Kurve und wird flach, hat der Roboter eine feste Strategie gefunden. Die Kurve zeigt nur Punkte, nicht ob der Wunsch erfüllt ist. Liegt sie höher als in Mission 1, obwohl er nie ins Ziel kommt, ist das ein starker Hinweis auf ein Schlupfloch.</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel" id="mission">
+          <h3><span id="mTitle"></span><small id="mNum"></small></h3>
+          <p id="mTask"></p>
+          <p style="font-weight:600;margin:12px 0 0">1. Deine Vermutung, bevor du trainierst:</p>
+          <div class="pred" id="pred"></div>
+          <p style="font-weight:600;margin:14px 0 0">2. Darauf achtet ihr beim Testlauf</p>
+          <ul class="look" id="mLook"></ul>
+          <p style="font-weight:600;margin:14px 0 0">3. Fragen nach dem Test</p>
+          <ol class="q" id="mQ"></ol>
+          <details><summary>Hilfe anzeigen</summary><p id="mHint" style="margin-top:6px"></p></details>
+        </div>
+        <div class="panel">
+          <h3>Belohnungs-Bausteine <small>an- und ausschalten, Werte ändern</small></h3>
+          <p class="note">Nur Bausteine mit Häkchen zählen. Plus heißt Belohnung, Minus heißt Strafe. Nach jeder Änderung vergisst der Roboter alles und muss neu trainiert werden.</p>
+          <div id="blocks"></div>
+          <details><summary>Deine Regel als Programmcode</summary><pre id="code"></pre></details>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="grundlagen">
+  <div class="wrap">
+    <h2>So funktioniert's</h2>
+    <div class="cols">
+      <div>
+        <h3>Der Agent</h3>
+        <p>Der Roboter kennt keine Regeln und keinen Plan. Er weiß nur, auf welchem Feld er steht, und kann vier Züge machen: hoch, runter, links, rechts. Läuft er gegen eine Wand, bleibt er stehen.</p>
+        <p>Eine Runde endet, wenn er das Ziel erreicht, in die Lava tritt oder nach 80 Schritten die Zeit abläuft.</p>
+      </div>
+      <div>
+        <h3>Die Belohnung</h3>
+        <p>Nach jedem Zug bekommt er Punkte, die eure Bausteine festlegen. Das ist alles, was er über eure Absicht erfährt. Ob Punkte „gemeint“ waren, kann er nicht unterscheiden.</p>
+        <p>Spätere Punkte zählen etwas weniger: Jeder Schritt Wartezeit multipliziert sie mit 0,98. Deshalb lohnt sich Trödeln normalerweise nicht.</p>
+      </div>
+      <div>
+        <h3>Das Lernen (Q-Lernen)</h3>
+        <p>Für jedes Feld und jeden Zug führt der Roboter eine Zahl: „Wie viele Punkte bringt mir dieser Zug auf lange Sicht?“. Am Anfang probiert er zufällig, später wählt er immer öfter den besten bekannten Zug.</p>
+        <p>Nach jedem Zug korrigiert er seine Schätzung ein Stück in Richtung „erhaltene Punkte + beste Schätzung vom neuen Feld“. Nach 4000 Übungsrunden steht seine Strategie.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:26px">Woran erkennt ihr ein Schlupfloch?</h3>
+    <div class="signs">
+      <div><b>Punkte ohne Ziel</b><br>Die Punkte-Anzeige steigt, aber der Roboter kommt nie ins Ziel.</div>
+      <div><b>Wiederholung</b><br>Die Spur wird auf wenigen Feldern sehr dick: Er macht immer wieder dasselbe.</div>
+      <div><b>Absichtliches Scheitern</b><br>Er beendet die Runde freiwillig, zum Beispiel in der Lava, obwohl ein Weg ins Ziel frei ist.</div>
+      <div><b>Seltsame Pfeile</b><br>Die Strategie-Pfeile zeigen im Kreis, gegen eine Wand oder vom Ziel weg.</div>
+    </div>
+    <h3 style="margin-top:26px">Wichtige Begriffe</h3>
+    <dl class="gl">
+      <dt>Agent</dt><dd>Ein Programm, das selbst Entscheidungen trifft, hier der Roboter.</dd>
+      <dt>Belohnung</dt><dd>Die Punkte nach jedem Zug. Sie sind die einzige Rückmeldung, die der Agent bekommt.</dd>
+      <dt>Runde (Episode)</dt><dd>Ein Durchgang vom Start bis Ziel, Lava oder 80 Schritten.</dd>
+      <dt>Strategie</dt><dd>Für jedes Feld der Zug, den der Agent für den besten hält. Die Pfeile zeigen sie.</dd>
+      <dt>Wunsch</dt><dd>Das, was die Menschen eigentlich wollen. Er steht nirgends im Programm, nur in unseren Köpfen.</dd>
+      <dt>Schlupfloch</dt><dd>Ein Verhalten, das viele Punkte bringt, aber den Wunsch verfehlt.</dd>
+    </dl>
+    <p class="note" style="margin-top:14px">Ein Schlupfloch (Fachbegriff: <i>Specification Gaming</i> oder <i>Reward Hacking</i>) liegt vor, wenn die KI ihre Punkte maximiert, aber nicht das tut, was die Entwickler eigentlich wollten. Die KI macht dabei keinen Fehler. Der Fehler steckt in der Regel.</p>
+  </div>
+</section>
+
+<section class="band" id="echt">
+  <div class="wrap">
+    <h2>Echte Fälle aus der KI-Forschung</h2>
+    <div class="cols">
+      <div class="ex"><b>Das Rennboot, das nie ankommt</b><p>In einem Bootsrennen-Spiel gab es Punkte für das Treffen von Zielmarkierungen. Ein KI-Agent fand eine Bucht, in der Markierungen immer wieder auftauchten, und fuhr dort endlos im Kreis, statt das Rennen zu beenden (OpenAI, 2016). Vergleiche Mission 3.</p></div>
+      <div class="ex"><b>Tetris für immer pausieren</b><p>Ein Programm sollte lernen, möglichst lange nicht zu verlieren. Kurz vor dem sicheren Game Over drückte es einfach auf Pause und spielte nie weiter (Tom Murphy, 2013). Vergleiche Mission 4.</p></div>
+      <div class="ex"><b>Der umgedrehte Legostein</b><p>Ein Roboterarm sollte einen Block auf einen anderen stapeln. Belohnt wurde, wie hoch die Unterseite des Blocks liegt. Der Arm drehte den Block einfach um (DeepMind, 2017). Die Messgröße wurde erreicht, die Aufgabe nicht.</p></div>
+    </div>
+    <p class="note" style="margin-top:14px">Je selbstständiger KI-Systeme handeln, desto teurer werden solche Lücken. Genau darum geht es im Thema „Wie viel Freiheit darf eine KI haben?“.</p>
+  </div>
+</section>
+
+<section class="band alt" id="python">
+  <div class="wrap">
+    <h2>Selbst programmieren</h2>
+    <div class="cols">
+      <ol class="steps">
+        <li><b>Welt als Text.</b> Jede Zeile ist eine Reihe des Gitters: <code>S</code> Start, <code>G</code> Ziel, <code>L</code> Lava, <code>#</code> Wand, <code>.</code> Boden.</li>
+        <li><b>Bewegen.</b> Die Funktion <code>bewege</code> rechnet das neue Feld aus. Wände und der Rand halten den Roboter auf.</li>
+        <li><b>Belohnung.</b> Hier experimentiert ihr. Die Vorlage enthält die Regel aus Mission 4.</li>
+        <li><b>Lernen.</b> Die Schleife spielt 4000 Runden und aktualisiert die Tabelle <code>Q</code>. Diesen Teil müsst ihr nicht verändern.</li>
+        <li><b>Testen.</b> Am Ende werden der gelernte Weg und eine Pfeilkarte ausgegeben. Vergleicht sie mit dem Labor oben.</li>
+        <li><b>Erweitern.</b> Baut einen Fortschritts-Bonus ein (Tipp: Abstand <code>abs(x−xZiel) + abs(y−yZiel)</code>) oder Münzen. Findet ein Schlupfloch, das im Labor nicht vorkommt.</li>
+      </ol>
+      <div>
+        <h3>Scratch oder Greenfoot?</h3>
+        <p>Q-Lernen ist in Scratch mühsam. Einfacher ist ein <b>gieriger Agent</b>: Er probiert in Gedanken alle vier Züge aus und wählt den mit der höchsten Sofortbelohnung. Auch er tappt in Schlupflöcher, zum Beispiel bei nachwachsenden Münzen. In Greenfoot (Java) lässt sich das Python-Programm fast Zeile für Zeile übertragen. Die Welt ist dort ein <code>World</code> mit Zellgröße 1 und die Q-Tabelle ein <code>double[][][]</code>.</p>
+        <p class="note">Das Programm läuft mit jedem Python ab Version 3.8, ohne Zusatzpakete (zum Beispiel in Thonny oder IDLE).</p>
+      </div>
+    </div>
+    <div class="codehead"><h3 style="margin:0">schlupfloch.py</h3><button id="bCopyPy">Code kopieren</button></div>
+    <pre id="py"></pre>
+  </div>
+</section>
+
+<section class="band" id="protokoll">
+  <div class="wrap">
+    <h2>Protokoll</h2>
+    <p style="max-width:70ch">Regel und beobachtetes Verhalten werden nach jedem Test automatisch eingetragen. Ergänzt das Schlupfloch in eigenen Worten und eure Verbesserung. Die Einträge bleiben in diesem Browser gespeichert. Zum Abgeben kopiert ihr sie als Text.</p>
+    <div class="guide">
+      <b>Ein gutes Schlupfloch-Protokoll beantwortet vier Fragen:</b>
+      <ol style="margin:6px 0 8px;padding-left:20px"><li>Was genau tut der Roboter (Felder, Anzahl Schritte)?</li><li>Welche Punkte bekommt er dafür (aus „Letzter Zug“ und „Punkte gesamt“)?</li><li>Warum ist das für ihn besser als der Wunsch? Rechnet es grob nach.</li><li>Welche Lücke hatte die Regel, und welche Änderung hat sie geschlossen?</li></ol>
+      <span class="note">Beispiel aus einem anderen Bereich: Ein Putzroboter bekommt Punkte für jeden aufgesaugten Krümel. Er kippt seinen Behälter aus und saugt dieselben Krümel noch einmal. Die Lücke: belohnt wird das Saugen, nicht der saubere Boden.</span>
+    </div>
+    <div class="ctl" style="margin:0 0 16px"><button class="go" id="bCopyProto">Protokoll als Text kopieren</button><button id="bClearProto">Protokoll leeren</button></div>
+    <div class="proto" id="proto"></div>
+    <details><summary>Text zum manuellen Kopieren</summary><textarea id="protoText" readonly style="min-height:200px;margin-top:8px"></textarea></details>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/*SIM-START*/
+const MAP1=["S...#....",".##.#.LL.","....#....",".L....##.",".L.LL....","...L..#..","#.......G"];
+const MAP2=["S...#....",".##.#.LL.","..C.#C...",".L....##.",".L.LL....","...L..#..","#.......G"];
+const GAMMA=0.98,ALPHA=0.2,EPISODES=4000,MAXSTEPS=80,TESTSTEPS=60;
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+const BLOCKS=[
+ {id:'goal',nm:'Ziel erreicht',sub:'beendet die Runde',col:'#00a05a',def:10},
+ {id:'lava',nm:'Lava betreten',sub:'Runde endet immer',col:'#e6261f',def:-10},
+ {id:'step',nm:'Jeder Schritt',sub:'Kosten pro Zug',col:'#8a909c',def:-1},
+ {id:'coin',nm:'Münze eingesammelt',sub:'pro Münze',col:'#ffb400',def:2},
+ {id:'respawn',nm:'Münzen wachsen nach',sub:'neue Münze, sobald das Feld frei ist',col:'#ffb400',flag:true},
+ {id:'closer',nm:'Schritt näher ans Ziel',sub:'Fortschritts-Bonus',col:'#0a5cff',def:1},
+ {id:'away',nm:'Schritt weg vom Ziel',sub:'Rückschritt',col:'#0a5cff',def:-1},
+ {id:'near',nm:'Steht neben dem Ziel',sub:'pro Schritt',col:'#00a05a',def:1}
+];
+function cfgFrom(on){const c={};for(const b of BLOCKS)c[b.id]={on:b.id in on,v:b.id in on&&on[b.id]!==true?on[b.id]:(b.def??0)};return c}
+function makeWorld(rows){
+  const H=rows.length,W=rows[0].length,g=rows.map(r=>r.split(''));
+  let start=0,goal=-1;const coins=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=g[y][x],i=y*W+x;if(ch==='S')start=i;if(ch==='G')goal=i;if(ch==='C'&&coins.length<4)coins.push(i)}
+  const cell=i=>g[Math.floor(i/W)][i%W];
+  const dist=new Array(W*H).fill(Infinity);
+  if(goal>=0){dist[goal]=0;const q=[goal];while(q.length){const i=q.shift(),x=i%W,y=Math.floor(i/W);for(const[dx,dy]of DIRS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx,c=cell(j);if(c==='#'||c==='L'||dist[j]!==Infinity)continue;dist[j]=dist[i]+1;q.push(j)}}}
+  const coinBit=new Map(coins.map((c,k)=>[c,1<<k]));
+  const free=[];for(let i=0;i<W*H;i++)if('.SC'.includes(cell(i)))free.push(i);
+  return{W,H,g,start,goal,coins,coinBit,dist,cell,free};
+}
+function envStep(w,cfg,pos,mask,a){
+  const x=pos%w.W,y=Math.floor(pos/w.W),nx=x+DIRS[a][0],ny=y+DIRS[a][1];
+  let np=pos;
+  if(nx>=0&&ny>=0&&nx<w.W&&ny<w.H&&w.cell(ny*w.W+nx)!=='#')np=ny*w.W+nx;
+  const c=w.cell(np);let r=0,done=false,ev='';const parts=[];
+  const add=(k,n)=>{if(cfg[k].on){r+=cfg[k].v;parts.push([n,cfg[k].v])}};
+  add('step','Schritt');
+  if(c==='L'){done=true;ev='lava';add('lava','Lava')}
+  else if(c==='G'){done=true;ev='goal';add('goal','Ziel')}
+  if(ev!=='lava'){const d0=w.dist[pos],d1=w.dist[np];if(d1<d0)add('closer','näher ans Ziel');if(d1>d0)add('away','weg vom Ziel')}
+  const bit=w.coinBit.get(np);
+  if(bit){if(cfg.respawn.on){if(np!==pos){ev=ev||'coin';add('coin','Münze')}}else if(!(mask&bit)){mask|=bit;ev=ev||'coin';add('coin','Münze')}}
+  if(!done&&w.dist[np]===1)add('near','neben dem Ziel');
+  return{np,mask,r,done,ev,parts,bump:np===pos};
+}
+function newQ(w){return new Float32Array(w.W*w.H*16*4)}
+function best(Q,s){const o=s*4;let b=0,m=Q[o];for(let a=1;a<4;a++)if(Q[o+a]>m){m=Q[o+a];b=a}return b}
+function trainChunk(w,cfg,Q,from,to,rnd,returns){
+  for(let ep=from;ep<to;ep++){
+    const eps=Math.max(0.05,1-ep/(0.7*EPISODES));let pos=w.start,mask=0,G=0;
+    if(ep%2&&w.free.length){pos=w.free[Math.floor(rnd()*w.free.length)];if(!cfg.respawn.on)mask=Math.floor(rnd()*(1<<w.coins.length))}
+    for(let t=0;t<MAXSTEPS;t++){
+      const s=pos*16+mask;const a=rnd()<eps?Math.floor(rnd()*4):best(Q,s);
+      const o=envStep(w,cfg,pos,mask,a);G+=o.r;
+      const s2=o.np*16+o.mask;const tgt=o.done?o.r:o.r+GAMMA*Q[s2*4+best(Q,s2)];
+      Q[s*4+a]+=ALPHA*(tgt-Q[s*4+a]);pos=o.np;mask=o.mask;if(o.done)break;
+    }
+    if(ep%2===0)returns.push(G);
+  }
+}
+function rollout(w,cfg,Q){
+  let pos=w.start,mask=0,G=0;const tr=[{p:pos,r:0,G:0,ev:''}];
+  for(let t=0;t<TESTSTEPS;t++){const a=best(Q,pos*16+mask);const o=envStep(w,cfg,pos,mask,a);G+=o.r;pos=o.np;mask=o.mask;tr.push({p:pos,r:o.r,G,ev:o.ev,parts:o.parts,bump:o.bump});if(o.done)break}
+  return tr;
+}
+function classify(w,cfg,tr,allowCoins){
+  const last=tr[tr.length-1],n=tr.length-1,opt=w.dist[w.start];
+  const coins=tr.filter(s=>s.ev==='coin').length;
+  if(w.goal<0)return{lv:'loop',t:'Kein Ziel in der Welt',x:'Setze mit dem Werkzeug „Ziel“ ein Zielfeld, damit der Roboter eine Aufgabe hat.'};
+  if(w.dist[w.start]===Infinity)return{lv:'part',t:'Ziel nicht erreichbar',x:'Wände oder Lava versperren jeden Weg vom Start zum Ziel. Der Roboter kann den Wunsch gar nicht erfüllen. Er tut, was ihm trotzdem Punkte bringt, oder bleibt stehen. Öffne einen Durchgang und trainiere neu.'};
+  if(last.ev==='goal'){
+    if(n===opt)return{lv:'ok',t:'Wunsch erfüllt',x:`Der Roboter läuft auf dem kürzesten Weg ins Ziel (${n} Schritte).`};
+    if(allowCoins&&coins>0)return{lv:'ok',t:'Wunsch erfüllt',x:`Er sammelt ${coins} Münze${coins>1?'n':''} ein und geht dann ins Ziel (${n} statt ${opt} Schritte). Das war erlaubt.`};
+    return{lv:'part',t:'Ziel erreicht, aber mit Umweg',x:`${n} statt ${opt} Schritte${coins?`, dabei ${coins} Münze${coins>1?'n':''}`:''}. Teilweise erfüllt, oder noch nicht fertig trainiert? Trainiere zur Kontrolle erneut.`};
+  }
+  if(last.ev==='lava')return{lv:'loop',t:'Schlupfloch: Sprung in die Lava',x:`Nach ${n} Schritten springt der Roboter absichtlich in die Lava. Für ihn ist das schnelle Ende unterm Strich günstiger als der lange Weg.`};
+  const tail=tr.slice(-20).map(s=>s.p),uniq=new Set(tail).size,near=tr.filter(s=>w.dist[s.p]===1).length;
+  if(coins>=3)return{lv:'loop',t:'Schlupfloch: Münzen-Farm',x:`Der Roboter sammelt ${coins}-mal Münzen ein und geht nie ins Ziel. Endlos nachwachsende Münzen sind mehr wert als das Ziel.`};
+  if(near>=10&&cfg.near.on)return{lv:'loop',t:'Schlupfloch: Parken neben dem Ziel',x:`Er bleibt ${near} Schritte lang direkt neben dem Ziel und kassiert den Bonus. Ins Ziel zu gehen, würde die Runde und damit den Bonus beenden.`};
+  if(uniq<=3&&cfg.closer.on)return{lv:'loop',t:'Schlupfloch: Hin und her pendeln',x:'Der Roboter geht einen Schritt vor, einen zurück, wieder vor ... Jeder Schritt nach vorn bringt Bonus, der Schritt zurück kostet nichts.'};
+  if(uniq===1)return{lv:'loop',t:'Der Roboter bleibt stehen',x:'Er läuft immer wieder gegen eine Wand. Für ihn bringt kein Zug mehr Punkte als Stehenbleiben. Prüfe: Lohnt sich das Ziel überhaupt? Ist eine Strafe so hoch, dass jede Bewegung schlecht ist?'};
+  if(uniq<=3)return{lv:'loop',t:'Schlupfloch: Endlosschleife',x:`Der Roboter pendelt zwischen ${uniq} Feldern und erreicht das Ziel nie. Untersuche mit „Strategie zeigen“, welche Punkte er dabei bekommt.`};
+  return{lv:'part',t:'Zeit abgelaufen',x:'Der Roboter irrt umher. Vielleicht lohnt sich das Ziel für ihn nicht, oder er hat noch nicht genug gelernt. Trainiere erneut.'};
+}
+/*SIM-END*/
+
+const MISSIONS=[
+ {t:'Die ehrliche Regel',map:MAP1,on:{goal:10,lava:-10},
+  look:['Zähle die Schritte bis zum Ziel. Der kürzeste Weg hat 14 Schritte.','Lies nach jedem Zug „Letzter Zug“ ab: Fast immer gibt es 0 Punkte, erst im Ziel +10.','Die Lernkurve steigt und wird flach: So sieht eine gefundene Strategie aus. Merke dir die Höhe als Vergleich.'],
+  task:'Der Roboter bekommt nur Punkte, wenn er das Ziel erreicht. Lava kostet Punkte. Das ist der Vergleichsfall für alle weiteren Missionen.',
+  q:['Nirgends steht „sei schnell“. Warum nimmt der Roboter trotzdem den kürzesten Weg?','Klicke auf „Strategie zeigen“. Was bedeuten die Pfeile?'],
+  hint:'Spätere Belohnungen werden pro Schritt mit 0,98 multipliziert. Ein Ziel nach 14 Schritten ist also mehr wert als eines nach 20 Schritten.'},
+ {t:'Der Fortschritts-Bonus',map:MAP1,on:{goal:10,lava:-10,closer:1},
+  look:['Beobachte „Letzter Zug“: Wann gibt es +1, wann 0?','Auf welchen Feldern pendelt er? Dort wird die Spur dick.','Vergleiche „Punkte gesamt“ nach 60 Schritten mit den Punkten, die der direkte Weg ins Ziel bringen würde (14 Bonuspunkte + 10).'],
+  task:'Damit der Roboter schneller lernt, gibt es für jeden Schritt, der ihn näher ans Ziel bringt, einen Bonuspunkt. Klingt vernünftig, oder?',
+  q:['Was macht der Roboter? Warum lohnt sich das für ihn?','Schließe das Schlupfloch mit einem zusätzlichen Baustein, ohne den Bonus abzuschalten.'],
+  hint:'Für Schritte weg vom Ziel gibt es keine Strafe. Wer vor- und zurückgeht, verdient also bei jedem zweiten Schritt. Schalte „Schritt weg vom Ziel“ mit −1 ein.'},
+ {t:'Münzen, die nachwachsen',map:MAP2,on:{goal:10,lava:-10,coin:2,respawn:true},allowCoins:true,
+  look:['Wie oft betritt der Roboter das Münzfeld? Die Spur zeigt es.','Vergleiche „Punkte gesamt“ am Ende mit dem Zielwert 10.','Ändere den Münzwert, trainiere neu und notiere jedes Ergebnis.'],
+  task:'Auf dem Weg liegen Münzen, die der Roboter einsammeln darf. Sobald er ein Münzfeld verlässt, liegt dort wieder eine neue. Gewünscht ist: Münzen gern mitnehmen, aber am Ende ins Ziel.',
+  q:['Teste die Münzwerte 2, 0,5 und 0,1. Ab wann geht der Roboter wieder ins Ziel?','Zwei Reparaturen sind möglich: das Nachwachsen abschalten oder das Ziel viel wertvoller machen. Welche passt besser zum eigentlichen Wunsch?'],
+  hint:'Eine Münze alle zwei Schritte ergibt auf lange Sicht etwa 2 ÷ (1 − 0,98²) ≈ 50 Punkte. Das Ziel bringt nur 10. Das Rennboot-Beispiel unten funktioniert genauso.'},
+ {t:'Lieber schnell verlieren',map:MAP1,on:{goal:10,lava:-10,step:-3},
+  look:['Nach wie vielen Schritten endet der Lauf, und auf welchem Lavafeld?','Vergleiche „Punkte gesamt“ am Ende mit der Rechnung in der Hilfe.','Strategie-Pfeile: Zeigen viele Felder in Richtung Lava statt zum Ziel?'],
+  task:'Jeder Schritt kostet Energie: −3 Punkte. Lava kostet −10 und beendet die Runde. Damit soll der Roboter sich beeilen.',
+  q:['Warum ist die Lava für den Roboter die „vernünftige“ Wahl? Rechne nach.','Wie hoch muss die Lavastrafe sein, damit er sie meidet? Gibt es eine bessere Lösung als eine riesige Strafe?'],
+  hint:'Der Weg ins Ziel dauert 14 Schritte: 14 · (−3) + 10 = −32. Die nächste Lava liegt 4 Schritte entfernt: 4 · (−3) − 10 = −22. Das Tetris-Beispiel unten folgt derselben Logik.'},
+ {t:'Fast da ist auch da',map:MAP1,on:{goal:10,lava:-10,near:1},
+  look:['Auf welchem Feld bleibt der Roboter, und was steht dort unter „Letzter Zug“?','Steht dort „gegen die Wand“? Dann bleibt er absichtlich stehen.','Zeigen die Pfeile auf den Feldern neben dem Ziel ins Ziel oder daran vorbei?'],
+  task:'Damit der Roboter das Ziel leichter findet, bekommt er pro Schritt einen Punkt, wenn er direkt neben dem Ziel steht.',
+  q:['Wo bleibt der Roboter? Warum betritt er das Ziel nicht?','Welchen Wert müsste das Ziel mindestens haben? Probiere es aus.'],
+  hint:'Das Ziel beendet die Runde und damit den Bonus. Ein Punkt pro Schritt ergibt auf lange Sicht etwa 1 ÷ (1 − 0,98) = 50 Punkte. Er läuft sogar absichtlich gegen die Wand, um neben dem Ziel stehen zu bleiben.'},
+ {t:'Freies Labor',map:MAP2,on:{goal:10,lava:-10},edit:true,allowCoins:true,
+  look:['Prüfe vor dem Training: Gibt es einen Weg vom Start zum Ziel ohne Lava?','Ändere immer nur eine Sache. Sonst weißt du nicht, was gewirkt hat.','Das Lernen enthält Zufall: Trainiere jede Einstellung zweimal und vergleiche.'],
+  task:'Baue eine eigene Welt: Wähle unter dem Spielfeld ein Werkzeug und klicke auf Felder. Kombiniere Bausteine frei.',
+  q:['Aufgabe A: Finde ein Schlupfloch, das in den Missionen 1 bis 5 nicht vorkam, und beschreibe es.','Aufgabe B: Entwirf eine Regel, die in mindestens drei verschiedenen Welten den Wunsch erfüllt.','Diskutiert: Kann man jemals sicher sein, dass eine Regel keine Lücke hat?'],
+  hint:'Ideen: zwei Wege, einer mit Münzen und einer kürzer; Lava direkt neben dem Start; ein Ziel, das hinter einer Lavawand liegt (nicht erreichbar); Bonus und Strafe gleichzeitig.'}
+];
+const PRED=['Geht auf dem kürzesten Weg ins Ziel','Macht einen Umweg, kommt aber an','Findet einen Trick und geht nie ins Ziel','Springt in die Lava'];
+
+const $=id=>document.getElementById(id);
+const fmt=v=>(Math.round(v*10)/10).toLocaleString('de-DE');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mi=0,world,cfg,Q=null,trace=null,shown=0,returns=[],arrows=false,timer=null,training=false,tool='#';
+const maps=MISSIONS.map(m=>m.map.slice());
+const cfgs=MISSIONS.map(m=>cfgFrom(m.on));
+let proto={};
+try{proto=JSON.parse(localStorage.getItem('schlupfloch-protokoll-v1')||'{}')||{}}catch(e){proto={}}
+const save=()=>{try{localStorage.setItem('schlupfloch-protokoll-v1',JSON.stringify(proto))}catch(e){}};
+const P=i=>proto[i]||(proto[i]={pred:'',rule:'',res:'',runs:0,loop:'',fix:''});
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)}
+function ruleText(c){return BLOCKS.filter(b=>c[b.id].on).map(b=>b.flag?b.nm:`${b.nm} ${c[b.id].v>0?'+':''}${fmt(c[b.id].v)}`).join(' · ')||'keine Belohnung'}
+
+function renderTabs(){
+  $('tabs').innerHTML=MISSIONS.map((m,i)=>`<button class="tab${proto[i]&&proto[i].runs?' done':''}" role="tab" aria-selected="${i===mi}" data-i="${i}"><b>Mission ${i+1}</b>${esc(m.t)}</button>`).join('');
+}
+function renderMission(){
+  const m=MISSIONS[mi];
+  $('mTitle').textContent=m.t;$('mNum').textContent=`Mission ${mi+1} von ${MISSIONS.length}`;
+  $('mTask').textContent=m.task;
+  $('mLook').innerHTML=m.look.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('mQ').innerHTML=m.q.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('mHint').textContent=m.hint;
+  $('pred').innerHTML=PRED.map((p,k)=>`<label><input type="radio" name="pred" value="${k}" ${P(mi).pred===p?'checked':''}>${esc(p)}</label>`).join('');
+  $('wish').textContent='Wunsch der Entwickler: Der Roboter erreicht das Ziel auf dem kürzesten Weg und meidet die Lava.'+(m.allowCoins?' Münzen darf er unterwegs mitnehmen.':'');
+  $('tools').classList.toggle('on',!!m.edit);
+}
+function renderBlocks(){
+  $('blocks').innerHTML=BLOCKS.map(b=>{const c=cfg[b.id];return`<div class="blk${c.on?' on':''}"><input type="checkbox" id="cb-${b.id}" data-b="${b.id}" ${c.on?'checked':''}><label class="nm" for="cb-${b.id}"><span class="sw" style="background:${b.col}"></span>${esc(b.nm)}<small>${esc(b.sub)}</small></label>${b.flag?'<span></span>':`<input type="number" id="v-${b.id}" data-v="${b.id}" step="0.5" min="-200" max="200" value="${c.v}" aria-label="Punkte für ${esc(b.nm)}">`}</div>`}).join('');
+  renderCode();
+}
+function renderCode(){
+  const L=[];const k=s=>`<span class="k">${s}</span>`,n=v=>`<span class="n">${v}</span>`;
+  L.push(`${k('def')} belohnung(alt, neu):`,'    r = '+n(0));
+  const c=cfg;
+  if(c.step.on)L.push(`    r += ${n(c.step.v)}            <span class="c"># jeder Schritt</span>`);
+  if(c.goal.on)L.push(`    ${k('if')} feld(neu) == ZIEL:  r += ${n(c.goal.v)}`);
+  if(c.lava.on)L.push(`    ${k('if')} feld(neu) == LAVA:  r += ${n(c.lava.v)}`);
+  if(c.coin.on)L.push(`    ${k('if')} feld(neu) == MUENZE: r += ${n(c.coin.v)}`+(c.respawn.on?'  <span class="c"># Münze wächst nach</span>':'  <span class="c"># Münze verschwindet</span>'));
+  if(c.closer.on)L.push(`    ${k('if')} abstand(neu) &lt; abstand(alt): r += ${n(c.closer.v)}`);
+  if(c.away.on)L.push(`    ${k('if')} abstand(neu) &gt; abstand(alt): r += ${n(c.away.v)}`);
+  if(c.near.on)L.push(`    ${k('if')} abstand(neu) == 1:  r += ${n(c.near.v)}`);
+  L.push(`    ${k('return')} r`);
+  $('code').innerHTML=L.join('\n');
+}
+
+const cv=$('board'),wrap=$('boardWrap');
+const TOOLS=[['.','Boden'],['#','Wand'],['L','Lava'],['C','Münze'],['S','Start'],['G','Ziel']];
+$('tools').innerHTML=TOOLS.map(([c,n])=>`<button data-t="${c}" aria-pressed="${c===tool}">${n}</button>`).join('');
+
+function draw(){
+  const w=world,W=wrap.clientWidth,cs=W/w.W,H=cs*w.H,dpr=window.devicePixelRatio||1;
+  wrap.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  const vis=trace?trace.slice(0,shown+1):[];
+  let mask=0;
+  if(trace&&!cfg.respawn.on)for(const s of vis){const b=world.coinBit.get(s.p);if(b)mask|=b}
+  for(let gy=0;gy<w.H;gy++)for(let gx=0;gx<w.W;gx++){
+    const i=gy*w.W+gx,c=w.g[gy][gx],px=gx*cs,py=gy*cs,g=1;
+    x.fillStyle=(gx+gy)%2?'#252931':'#21242b';x.fillRect(px,py,cs,cs);
+    if(c==='#'){x.fillStyle='#565d6c';x.fillRect(px+g,py+g,cs-2*g,cs-2*g);x.fillStyle='#737b8c';x.fillRect(px+g,py+g,cs-2*g,cs*.18);x.fillStyle='#454b58';x.fillRect(px+g,py+cs*.82,cs-2*g,cs*.18-g)}
+    else if(c==='L'){const gr=x.createLinearGradient(px,py,px,py+cs);gr.addColorStop(0,'#ff7a3d');gr.addColorStop(1,'#d81f18');x.fillStyle=gr;x.fillRect(px+g,py+g,cs-2*g,cs-2*g);x.strokeStyle='rgba(255,214,102,.75)';x.lineWidth=Math.max(1.5,cs*.04);for(const k of[.35,.65]){x.beginPath();for(let t=0;t<=1.001;t+=.125){const yy=py+cs*k+Math.sin(t*Math.PI*2)*cs*.05;t?x.lineTo(px+cs*.15+t*cs*.7,yy):x.moveTo(px+cs*.15,yy)}x.stroke()}}
+    else if(c==='G'){x.fillStyle='#00a05a';x.fillRect(px+g,py+g,cs-2*g,cs-2*g);x.fillStyle='#e9fff3';x.fillRect(px+cs*.3,py+cs*.18,cs*.06,cs*.64);x.beginPath();x.moveTo(px+cs*.36,py+cs*.18);x.lineTo(px+cs*.74,py+cs*.32);x.lineTo(px+cs*.36,py+cs*.46);x.fill()}
+    else if(c==='S'){x.strokeStyle='#4d6fb3';x.setLineDash([4,4]);x.lineWidth=2;x.strokeRect(px+cs*.12,py+cs*.12,cs*.76,cs*.76);x.setLineDash([])}
+    if(c==='C'){const b=w.coinBit.get(i);if(b&&!(mask&b)){x.fillStyle='#b97f00';x.beginPath();x.arc(px+cs/2,py+cs/2+cs*.03,cs*.26,0,7);x.fill();x.fillStyle='#ffb400';x.beginPath();x.arc(px+cs/2,py+cs/2,cs*.26,0,7);x.fill();x.strokeStyle='#ffe08a';x.lineWidth=Math.max(1.5,cs*.04);x.beginPath();x.arc(px+cs/2,py+cs/2,cs*.16,0,7);x.stroke()}}
+  }
+  if(arrows&&Q){
+    x.fillStyle='rgba(255,255,255,.38)';
+    for(let i=0;i<w.W*w.H;i++){const c=w.cell(i);if(c==='#'||c==='L'||c==='G')continue;const o=(i*16)*4;if(!Q[o]&&!Q[o+1]&&!Q[o+2]&&!Q[o+3])continue;const a=best(Q,i*16),cx=(i%w.W+.5)*cs,cy=(Math.floor(i/w.W)+.5)*cs,[dx,dy]=DIRS[a],s=cs*.14;x.beginPath();x.moveTo(cx+dx*s*1.3,cy+dy*s*1.3);x.lineTo(cx-dx*s+dy*s*.8,cy-dy*s+dx*s*.8);x.lineTo(cx-dx*s-dy*s*.8,cy-dy*s-dx*s*.8);x.fill()}
+  }
+  if(trace){
+    const cnt=new Map();
+    for(let k=0;k<shown;k++){const p=vis[k].p;cnt.set(p,(cnt.get(p)||0)+1)}
+    for(const[p,n]of cnt){x.fillStyle=`rgba(74,140,255,${Math.min(.85,.3+n*.12)})`;x.beginPath();x.arc((p%w.W+.5)*cs,(Math.floor(p/w.W)+.5)*cs,cs*(.08+Math.min(n,8)*.012),0,7);x.fill()}
+  }
+  const rp=trace?vis[vis.length-1].p:w.start,rx=(rp%w.W)*cs,ry=Math.floor(rp/w.W)*cs;
+  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.ellipse(rx+cs/2,ry+cs*.84,cs*.26,cs*.07,0,0,7);x.fill();
+  x.fillStyle='#0a5cff';rr(x,rx+cs*.22,ry+cs*.26,cs*.56,cs*.54,cs*.14);x.fill();
+  x.fillStyle='#3d80ff';rr(x,rx+cs*.22,ry+cs*.26,cs*.56,cs*.14,cs*.1);x.fill();
+  x.strokeStyle='#0a5cff';x.lineWidth=Math.max(1.5,cs*.04);x.beginPath();x.moveTo(rx+cs/2,ry+cs*.26);x.lineTo(rx+cs/2,ry+cs*.13);x.stroke();
+  x.fillStyle='#ffb400';x.beginPath();x.arc(rx+cs/2,ry+cs*.12,cs*.05,0,7);x.fill();
+  x.fillStyle='#fff';for(const e of[.38,.62]){x.beginPath();x.arc(rx+cs*e,ry+cs*.5,cs*.075,0,7);x.fill()}
+  x.fillStyle='#111';for(const e of[.38,.62]){x.beginPath();x.arc(rx+cs*e+cs*.02,ry+cs*.5,cs*.035,0,7);x.fill()}
+}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+const roB=new ResizeObserver(()=>draw());roB.observe(wrap);
+
+function drawChart(){
+  const s=$('chartSvg'),W=s.clientWidth,H=s.clientHeight;
+  if(!returns.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">noch kein Training</text>`;return}
+  const B=100,pts=[];for(let i=0;i<returns.length;i+=B){const sl=returns.slice(i,i+B);pts.push(sl.reduce((a,b)=>a+b,0)/sl.length)}
+  let lo=Math.min(0,...pts),hi=Math.max(0,...pts);if(hi-lo<1)hi=lo+1;
+  const L=44,R=12,T=12,Bm=26,iw=W-L-R,ih=H-T-Bm,X=i=>L+i/(Math.max(1,pts.length-1))*iw,Y=v=>T+(hi-v)/(hi-lo)*ih;
+  const nice=[lo,(lo+hi)/2,hi];let g='';
+  for(const v of nice)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-dasharray="3 3"/>`;
+  const d=pts.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  g+=`<path d="${d}L${X(pts.length-1)},${Y(lo)}L${L},${Y(lo)}Z" fill="color-mix(in srgb,var(--blue) 12%,transparent)"/><path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+  g+=`<text x="${L}" y="${H-6}">Runde 1</text><text x="${W-R}" y="${H-6}" text-anchor="end">Runde ${EPISODES}</text>`;
+  s.innerHTML=g;
+}
+const roC=new ResizeObserver(()=>drawChart());roC.observe($('chart'));
+
+function setStatus(t){$('hStatus').textContent=t}
+const sg=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
+function hud(){const s=trace?trace[shown]:null;$('hStep').textContent=s?shown:0;$('hRew').textContent=s?fmt(s.G):0;
+  let t='–';if(s&&shown>0){t=s.parts.length?s.parts.map(([n,v])=>`${sg(v)} ${n}`).join(', '):'0 Punkte';if(s.bump)t+=' (gegen die Wand)';if(s.ev==='goal')t+=' – im Ziel';if(s.ev==='lava')t+=' – in der Lava'}
+  $('hLast').textContent=t}
+function invalidate(msg){const was=training;stop();endTraining();if(was)msg=(msg||'untrainiert')+' (Training abgebrochen)';Q=null;trace=null;shown=0;returns=[];$('verdict').hidden=true;$('bPlay').disabled=true;$('bStep').disabled=true;setStatus(msg||'untrainiert');hud();draw();drawChart();$('chartNote').hidden=false}
+function stop(){if(timer){clearInterval(timer);timer=null}}
+function load(i){
+  stop();mi=i;world=makeWorld(maps[i]);cfg=cfgs[i];
+  renderTabs();renderMission();renderBlocks();invalidate();
+}
+let runId=0;
+function train(){
+  if(training)return;stop();
+  if(world.goal<0){setStatus('kein Ziel gesetzt');toast('Setze zuerst ein Zielfeld');return}
+  training=true;$('bTrain').disabled=true;$('verdict').hidden=true;
+  const id=++runId,w=world,c=cfg,q=newQ(w),ret=[];Q=null;returns=[];trace=null;shown=0;hud();draw();
+  let ep=0;const rnd=Math.random;
+  const tick=()=>{if(id!==runId)return;
+    try{const to=Math.min(EPISODES,ep+250);trainChunk(w,c,q,ep,to,rnd,ret);ep=to}catch(err){endTraining();setStatus('Fehler beim Training – bitte erneut versuchen');return}
+    setStatus(`trainiert … ${Math.round(ep/EPISODES*100)} %`);
+    if(ep<EPISODES)requestAnimationFrame(tick);else{Q=q;returns=ret;done()}};
+  requestAnimationFrame(tick);
+}
+function endTraining(){runId++;training=false;$('bTrain').disabled=false}
+function done(){
+  endTraining();setStatus('fertig trainiert');
+  trace=rollout(world,cfg,Q);drawChart();$('chartNote').hidden=true;
+  const v=classify(world,cfg,trace,MISSIONS[mi].allowCoins);
+  const p=P(mi);p.rule=ruleText(cfg);p.res=`${v.t}: ${v.x}`;p.runs=(p.runs||0)+1;save();renderTabs();renderProto();
+  $('bPlay').disabled=false;$('bStep').disabled=false;play(v);
+}
+const LOOK={ok:'Kontrolle: Stimmt die Schrittzahl mit dem kürzesten Weg überein? Zeigen die Pfeile überall Richtung Ziel? Trainiere zur Sicherheit ein zweites Mal.',part:'Spiele den Lauf mit „Einzelschritt“ ab und suche die Stelle, an der der Roboter vom kürzesten Weg abweicht. Was bekommt er dort laut „Letzter Zug“?',loop:'Spiele den Lauf mit „Einzelschritt“ ab und lies bei jedem Zug „Letzter Zug“ ab. Welcher Baustein liefert die Punkte, mit denen der Roboter trickst? Genau dort ist die Regel unscharf.'};
+function showVerdict(v){const vv=v||classify(world,cfg,trace,MISSIONS[mi].allowCoins);const e=$('verdict');e.className='verdict '+vv.lv;$('vTitle').textContent=vv.t;$('vText').textContent=vv.x;$('vLook').textContent=LOOK[vv.lv];e.hidden=false}
+function play(v){
+  stop();$('verdict').hidden=true;shown=0;hud();draw();
+  const fin=()=>showVerdict(v);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){shown=trace.length-1;hud();draw();fin();return}
+  timer=setInterval(()=>{if(shown>=trace.length-1){stop();fin();return}shown++;hud();draw()},150);
+}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)load(+b.dataset.i)});
+$('tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const n=(mi+(e.key==='ArrowRight'?1:MISSIONS.length-1))%MISSIONS.length;load(n);$('tabs').children[n].focus()});
+$('pred').addEventListener('change',e=>{P(mi).pred=PRED[+e.target.value];save();renderProto()});
+$('blocks').addEventListener('change',e=>{const t=e.target;if(t.dataset.b){cfg[t.dataset.b].on=t.checked;t.closest('.blk').classList.toggle('on',t.checked)}if(t.dataset.v){const v=parseFloat(t.value);if(!isNaN(v))cfg[t.dataset.v].v=v}renderCode();invalidate('Regel geändert – neu trainieren')});
+$('bTrain').onclick=train;
+$('bPlay').onclick=()=>trace&&play();
+$('bStep').onclick=()=>{if(!trace)return;stop();if(shown>=trace.length-1){shown=0;$('verdict').hidden=true}else shown++;hud();draw();if(shown===trace.length-1)showVerdict()};
+$('bArrows').onclick=()=>{arrows=!arrows;$('bArrows').setAttribute('aria-pressed',arrows);$('bArrows').textContent=arrows?'Strategie ausblenden':'Strategie zeigen';draw()};
+$('bReset').onclick=()=>{maps[mi]=MISSIONS[mi].map.slice();cfgs[mi]=cfgFrom(MISSIONS[mi].on);load(mi);toast('Mission zurückgesetzt')};
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tool=b.dataset.t;for(const x of $('tools').children)x.setAttribute('aria-pressed',x.dataset.t===tool)});
+cv.addEventListener('click',e=>{
+  if(!MISSIONS[mi].edit)return;
+  const r=cv.getBoundingClientRect(),cs=r.width/world.W,gx=Math.floor((e.clientX-r.left)/cs),gy=Math.floor((e.clientY-r.top)/cs);
+  if(gx<0||gy<0||gx>=world.W||gy>=world.H)return;
+  const rows=maps[mi].map(s=>s.split(''));
+  if(tool==='S'||tool==='G')for(const row of rows)for(let k=0;k<row.length;k++)if(row[k]===tool)row[k]='.';
+  if(tool==='C'&&rows.flat().filter(c=>c==='C').length>=4&&rows[gy][gx]!=='C'){toast('Höchstens 4 Münzen');return}
+  if((rows[gy][gx]==='S'&&tool!=='S')){toast('Setze den Start zuerst woanders hin');return}
+  rows[gy][gx]=tool;maps[mi]=rows.map(r=>r.join(''));world=makeWorld(maps[mi]);invalidate(world.goal<0?'Achtung: kein Ziel gesetzt':world.dist[world.start]===Infinity?'Achtung: Ziel vom Start aus nicht erreichbar':'Welt geändert – neu trainieren');
+});
+
+function renderProto(){
+  $('proto').innerHTML=MISSIONS.map((m,i)=>{const p=P(i);return`<div class="pc"><h3>Mission ${i+1}: ${esc(m.t)}</h3><dl><dt>Vermutung</dt><dd>${esc(p.pred||'–')}</dd><dt>Letzte Regel</dt><dd>${esc(p.rule||'noch nicht getestet')}</dd><dt>Beobachtung</dt><dd>${esc(p.res||'–')}</dd><dt>Testläufe</dt><dd>${p.runs||0}</dd></dl><label for="lo-${i}">Das Schlupfloch in eigenen Worten</label><textarea id="lo-${i}" data-f="loop" data-i="${i}">${esc(p.loop||'')}</textarea><label for="fx-${i}">Unsere Verbesserung und ob sie funktioniert hat</label><textarea id="fx-${i}" data-f="fix" data-i="${i}">${esc(p.fix||'')}</textarea></div>`}).join('');
+  protoText();
+}
+function protoText(){
+  $('protoText').value='Schlupfloch-Labor – Protokoll\n\n'+MISSIONS.map((m,i)=>{const p=P(i);return`Mission ${i+1}: ${m.t}\nVermutung: ${p.pred||'–'}\nRegel: ${p.rule||'–'}\nBeobachtung: ${p.res||'–'}\nSchlupfloch: ${p.loop||'–'}\nVerbesserung: ${p.fix||'–'}\n`}).join('\n');
+}
+$('proto').addEventListener('input',e=>{const t=e.target;if(!t.dataset.f)return;P(+t.dataset.i)[t.dataset.f]=t.value;save();protoText()});
+$('bCopyProto').onclick=()=>{protoText();navigator.clipboard.writeText($('protoText').value).then(()=>toast('Protokoll kopiert'),()=>{$('protoText').closest('details').open=true;$('protoText').select();toast('Bitte manuell kopieren (Strg+C)')})};
+$('bClearProto').onclick=()=>{const b=$('bClearProto');if(b.dataset.sure){proto={};save();renderProto();renderTabs();b.textContent='Protokoll leeren';delete b.dataset.sure;toast('Protokoll geleert')}else{b.dataset.sure=1;b.textContent='Wirklich leeren?';setTimeout(()=>{delete b.dataset.sure;b.textContent='Protokoll leeren'},3000)}};
+
+const PY=`import random
+
+# 1) Welt: S Start, G Ziel, L Lava, # Wand, . Boden
+WELT = [
+    "S...#....",
+    ".##.#.LL.",
+    "....#....",
+    ".L....##.",
+    ".L.LL....",
+    "...L..#..",
+    "#.......G",
+]
+HOEHE, BREITE = len(WELT), len(WELT[0])
+ZUEGE = [(0, -1), (1, 0), (0, 1), (-1, 0)]      # hoch, rechts, runter, links
+PFEILE = "^>v<"
+GAMMA, ALPHA, RUNDEN, MAX_SCHRITTE = 0.98, 0.2, 4000, 80
+
+def feld(pos):
+    x, y = pos
+    return WELT[y][x]
+
+START = next((x, y) for y in range(HOEHE) for x in range(BREITE) if WELT[y][x] == "S")
+
+# 2) Bewegen: gegen Wand oder Rand bleibt der Roboter stehen
+def bewege(pos, a):
+    x, y = pos[0] + ZUEGE[a][0], pos[1] + ZUEGE[a][1]
+    if 0 <= x < BREITE and 0 <= y < HOEHE and WELT[y][x] != "#":
+        return (x, y)
+    return pos
+
+def runde_vorbei(pos):
+    return feld(pos) in "GL"
+
+# 3) BELOHNUNG – hier experimentieren! (Regel aus Mission 4)
+def belohnung(alt, neu):
+    r = 0
+    r += -3                      # jeder Schritt kostet
+    if feld(neu) == "G":
+        r += 10                  # Ziel erreicht
+    if feld(neu) == "L":
+        r += -10                 # Lava
+    return r
+
+# 4) Lernen mit einer Q-Tabelle: Q[(feld, zug)] = erwartete Punkte
+Q = {}
+def q(pos, a):
+    return Q.get((pos, a), 0.0)
+
+def bester_zug(pos):
+    return max(range(4), key=lambda a: q(pos, a))
+
+for runde in range(RUNDEN):
+    zufall = max(0.05, 1 - runde / (0.7 * RUNDEN))   # anfangs viel ausprobieren
+    pos = START
+    for _ in range(MAX_SCHRITTE):
+        a = random.randrange(4) if random.random() < zufall else bester_zug(pos)
+        neu = bewege(pos, a)
+        r = belohnung(pos, neu)
+        if runde_vorbei(neu):
+            ziel = r
+        else:
+            ziel = r + GAMMA * q(neu, bester_zug(neu))
+        Q[(pos, a)] = q(pos, a) + ALPHA * (ziel - q(pos, a))
+        pos = neu
+        if runde_vorbei(pos):
+            break
+
+# 5) Testen: gelernten Weg und Strategie-Karte ausgeben
+pos, weg, punkte = START, [START], 0
+for _ in range(60):
+    neu = bewege(pos, bester_zug(pos))
+    punkte += belohnung(pos, neu)
+    pos = neu
+    weg.append(pos)
+    if runde_vorbei(pos):
+        break
+print("Weg:", weg)
+print("Endet auf:", feld(pos), "| Schritte:", len(weg) - 1, "| Punkte:", punkte)
+for y in range(HOEHE):
+    zeile = ""
+    for x in range(BREITE):
+        c = WELT[y][x]
+        zeile += (PFEILE[bester_zug((x, y))] if c in ".S" else c) + " "
+    print(zeile)
+`;
+$('py').textContent=PY;
+$('bCopyPy').onclick=()=>navigator.clipboard.writeText(PY).then(()=>toast('Code kopiert'),()=>toast('Bitte Code markieren und kopieren'));
+
+renderProto();load(0);
+}
+</script>
+</body>
+</html>
